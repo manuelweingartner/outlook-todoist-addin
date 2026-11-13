@@ -10,6 +10,10 @@ export interface MailData {
   // Datei-Anhaenge, die der Client nicht lesen kann (Outlook mobile kennt
   // getAttachmentContentAsync nicht). Nur fuer den Hinweis im Pane, nicht im .eml.
   skippedAttachments?: string[];
+  // Outlook-ItemID (EWS-Format) fuer den Link in der CMI-Notiz.
+  itemId?: string;
+  // Zahl aller Datei-Anhaenge, gelesen oder nicht (fuer die CMI-Notiz).
+  attachmentCount?: number;
 }
 
 const CRLF = "\r\n";

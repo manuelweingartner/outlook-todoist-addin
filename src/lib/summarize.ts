@@ -50,7 +50,8 @@ export function parseSummary(json: unknown): string {
   return text;
 }
 
-export async function summarizeMail(key: string, mail: MailData, bodyText: string): Promise<string> {
+// Gemeinsamer Aufruf der Messages-API (auch fuer die CMI-Notiz). Gibt das rohe JSON zurueck.
+export async function callAnthropic(key: string, prompt: string, maxTokens: number): Promise<unknown> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   let res: Response;
@@ -65,8 +66,8 @@ export async function summarizeMail(key: string, mail: MailData, bodyText: strin
       },
       body: JSON.stringify({
         model: MODEL,
-        max_tokens: MAX_TOKENS,
-        messages: [{ role: "user", content: buildSummaryPrompt(mail, bodyText) }],
+        max_tokens: maxTokens,
+        messages: [{ role: "user", content: prompt }],
       }),
       signal: ctrl.signal,
     });
@@ -80,5 +81,9 @@ export async function summarizeMail(key: string, mail: MailData, bodyText: strin
     const body = await res.text().catch(() => "");
     throw new SummaryError(`Anthropic API ${res.status}: ${body}`);
   }
-  return parseSummary(await res.json());
+  return res.json();
+}
+
+export async function summarizeMail(key: string, mail: MailData, bodyText: string): Promise<string> {
+  return parseSummary(await callAnthropic(key, buildSummaryPrompt(mail, bodyText), MAX_TOKENS));
 }

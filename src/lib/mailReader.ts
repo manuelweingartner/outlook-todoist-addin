@@ -53,5 +53,7 @@ export async function readCurrentMail(): Promise<MailData> {
     htmlBody,
     attachments,
     skippedAttachments,
+    itemId: item.itemId || "",
+    attachmentCount: fileAtts.length,
   };
 }

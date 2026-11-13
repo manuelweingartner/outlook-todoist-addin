@@ -1,5 +1,6 @@
 const KEY = "todoistToken";
 const ANTHROPIC_KEY = "anthropicKey";
+const KUERZEL_LISTE = "kuerzelListe";
 
 function readSetting(key: string): string | null {
   const v = Office.context.roamingSettings.get(key) as string | undefined;
@@ -32,4 +33,14 @@ export function getAnthropicKey(): string | null {
 
 export function setAnthropicKey(key: string): Promise<void> {
   return writeSetting(ANTHROPIC_KEY, key);
+}
+
+// Kuerzelliste fuer die CMI-Notiz ("vorname.nachname KUERZEL" pro Zeile). Liegt bewusst
+// nur hier (roamingSettings), nicht im oeffentlichen Repo.
+export function getKuerzelListe(): string {
+  return readSetting(KUERZEL_LISTE) ?? "";
+}
+
+export function setKuerzelListe(text: string): Promise<void> {
+  return writeSetting(KUERZEL_LISTE, text);
 }

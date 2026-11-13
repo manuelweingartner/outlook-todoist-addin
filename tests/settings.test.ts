@@ -1,4 +1,4 @@
-import { getToken, setToken, getAnthropicKey, setAnthropicKey } from "../src/lib/settings";
+import { getToken, setToken, getAnthropicKey, setAnthropicKey, getKuerzelListe, setKuerzelListe } from "../src/lib/settings";
 
 describe("settings", () => {
   let store: Record<string, unknown>;
@@ -47,5 +47,11 @@ describe("settings", () => {
     await setAnthropicKey("sk-ant-xyz");
     await setAnthropicKey("");
     expect(getAnthropicKey()).toBeNull();
+  });
+
+  test("Kürzelliste: leer wenn nichts gespeichert, sonst Text zurück", async () => {
+    expect(getKuerzelListe()).toBe("");
+    await setKuerzelListe("thomas.gut TGU");
+    expect(getKuerzelListe()).toBe("thomas.gut TGU");
   });
 });

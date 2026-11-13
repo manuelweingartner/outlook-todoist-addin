@@ -29,6 +29,7 @@ anklicken > .eml hängt als Kommentar-Anhang am Task.
 
 - `src/lib/settings.ts` - Token lesen/speichern (roamingSettings): `getToken`/`setToken` (Schlüssel `todoistToken`) + `getAnthropicKey`/`setAnthropicKey` (Schlüssel `anthropicKey`, optional, für die KI-Zusammenfassung; leerer String = aus).
 - `src/lib/summarize.ts` - KI-Zusammenfassung des Mailinhalts als Kommentartitel. `buildSummaryPrompt`/`parseSummary` (rein, testbar) + `summarizeMail(key, mail, bodyText)`: raw `fetch` an `api.anthropic.com/v1/messages`, Modell `claude-haiku-4-5`, Header `anthropic-dangerous-direct-browser-access: true` (CORS für Browser erlaubt, verifiziert `allow-origin: *`). Wirft `SummaryError`; Aufrufer fällt auf den Betreff-Titel zurück.
+- `src/lib/cmiNotiz.ts` - **CMI-Notiz statt .eml (ISDS-661, seit 13.11.2026).** Reine Logik + `notizErstellen` (KI, JSON-Antwort mit `extern`/`inhalt`/`naechster_schritt`): `isCmiProject` (Projektname enthält «CMI»), `parseKuerzelListe`/`listeErgaenzen` (Zeile `vorname.nachname KÜRZEL`), `personenDerMail` (von/an/cc, CMI = @cmi.ch/@cmiag.ch), `labelFuer` (CMI bekannt = Kürzel, CMI unbekannt = Marker `[? Name]`, extern = KI-Label oder Initialen plus Domain), `buildNotiz` (Kopf «Mail dd.mm.yyyy, von an …, cc …: Inhalt Nächster Schritt: …», Anhangzahl, Link), `outlookLink` (OWA `?ItemID=…&exvsurl=1&viewmodel=ReadMessageItem`, EWS-ID aus Office.js; bricht beim Verschieben in einen anderen Ordner), `offeneKuerzel`/`kuerzelEinsetzen`, `namensWarnung` (Vor-/Nachnamen aus dem Mailkopf im Text).
 - `src/lib/emlBuilder.ts` - `MailData` -> gültiges MIME (.eml). Reine Logik.
 - `src/lib/mailReader.ts` - Office.js-Item -> `MailData` (nur File-Anhänge). Fehlt `getAttachmentContentAsync` (Outlook mobile), gehen keine Anhänge mit; ihre Namen stehen in `MailData.skippedAttachments` fürs Pane.
 - `src/lib/todoist.ts` - **Unified API v1** (`api.todoist.com/api/v1`): `getAllTasks` (Cursor-Pagination über `/tasks?limit=200`, folgt `next_cursor` bis zum Ende, `MAX_PAGES`-Sicherung gegen Endlosschleifen bei instabilem Cursor, Basis für Client-Suche + Vorschläge), uploadFile (`/uploads`), addComment (`/comments`, gibt Kommentar-id zurück), deleteComment, getProjects, `createTask` (nimmt `NewTaskOptions`: content/project_id/priority/due_date/due_string/due_lang), `isAuthError` (401/403-Erkennung fürs Token-Retry). `TodoistTask` trägt optional `priority`/`due`. (Die frühere serverseitige Suche `getTasks`/`searchTasks`/`tasksByQuery` wurde entfernt, siehe Status 2026-07-06.)
@@ -66,6 +67,18 @@ anklicken > .eml hängt als Kommentar-Anhang am Task.
 - Neue Logik kommt mit Test (TDD).
 
 ## Status / Gotchas
+
+- 2026-11-13: **CMI-Projekte bekommen eine Notiz statt der .eml (ISDS-661).** Klick auf eine
+  Aufgabe, deren Projektname «CMI» enthält, öffnet eine Vorschau (`#notiz-section`) statt sofort
+  anzuhängen: KI (Haiku, gleicher Anthropic-Key) schreibt Inhalt und nächsten Schritt, der Code baut
+  Kopfzeile, Kürzel, Anhangzahl und Outlook-Link. Text ist editierbar. Offene Kürzel (`[? Name]`)
+  sperren «Anhängen», pro Person ein Eingabefeld, das Kürzel landet in der **Kürzelliste in den
+  roamingSettings (Schlüssel `kuerzelListe`), bewusst nicht im öffentlichen Repo.** Namen aus dem
+  Mailkopf im Text lösen nur eine Warnung aus. Abgelegt wird ein reiner Text-Kommentar
+  (`addTextComment`), keine Datei, kein Grössenlimit. Neuer Task in einem CMI-Projekt läuft über
+  dieselbe Vorschau. Private Projekte unverändert (.eml). Ohne Key oder bei KI-Fehler steht der
+  Betreff als Inhalt, Hinweis im Status. Manifest unverändert, Self-Deploy genügt. Testdaten nur
+  mit erfundenen Namen (Repo ist public). 131 Tests.
 
 - 2026-11-02: **Outlook mobile (iPhone/Android) eingebaut, Manifest 1.1.0.0. Braucht IT-Re-Rollout.**
   Manifest: `VersionOverridesV1_1` in V1_0 geschachtelt, darin Desktop wie bisher plus

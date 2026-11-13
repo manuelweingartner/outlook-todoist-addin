@@ -31,6 +31,10 @@
       <input id="anthropic-input" type="password" placeholder="Anthropic API-Key (optional)" autocomplete="off" />
       <p class="hint-note">Mit Anthropic-Key wird der Kommentartitel als Ein-Satz-Zusammenfassung der Mail erzeugt. Dafür wird der Mailinhalt an Anthropic gesendet. Ohne Key bleibt der Betreff der Titel. Der Key wird (wie der Todoist-Token) im Add-in gespeichert und über dein Postfach synchronisiert.</p>
 
+      <p class="lead" style="margin-top:18px">Kürzelliste für CMI-Aufgaben</p>
+      <textarea id="kuerzel-input" rows="6" placeholder="vorname.nachname KÜRZEL (eine Zeile pro Person)"></textarea>
+      <p class="hint-note">Für Aufgaben in den CMI-Projekten legt das Add-in keine Mail ab, sondern eine Notiz mit Kürzeln und einem Link auf die Mail (ISDS-661). CMI-Personen, die hier fehlen, ergänzt du in der Vorschau. Die Liste bleibt in deinem Postfach.</p>
+
       <button id="token-save" class="primary">Speichern</button>
     </section>
 
@@ -73,6 +77,18 @@
         </div>
       </form>
       <button id="open-settings" class="ghost">⚙ Einstellungen (Token / KI-Zusammenfassung)</button>
+    </section>
+
+    <section id="notiz-section" hidden>
+      <p class="lead">Notiz für <strong id="notiz-task"></strong></p>
+      <p class="hint-note">CMI-Aufgabe: Abgelegt wird nur dieser Text, ohne Mail und ohne Anhänge. Du kannst ihn vorher ändern.</p>
+      <textarea id="notiz-text" rows="10"></textarea>
+      <div id="notiz-kuerzel"></div>
+      <p id="notiz-warnung" hidden></p>
+      <div class="nt-actions">
+        <button type="button" id="notiz-ok" class="primary">Anhängen</button>
+        <button type="button" id="notiz-abbruch" class="ghost">Abbrechen</button>
+      </div>
     </section>
 
     <p id="status" role="status"></p>

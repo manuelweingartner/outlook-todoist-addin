@@ -5,6 +5,7 @@ function mockItem() {
   (global as any).Office.context.mailbox = {
     item: {
       subject: "Betreff",
+      itemId: "AAMk-1",
       from: { displayName: "Sender", emailAddress: "s@x.ch" },
       to: [{ displayName: "Empf", emailAddress: "e@x.ch" }],
       cc: [],
@@ -88,4 +89,11 @@ test("mit getAttachmentContentAsync: keine uebersprungenen Anhaenge", async () =
   mockItem();
   const mail = await readCurrentMail();
   expect(mail.skippedAttachments).toEqual([]);
+});
+
+test("liefert ItemID und Zahl der Datei-Anhänge für die CMI-Notiz", async () => {
+  mockItem();
+  const mail = await readCurrentMail();
+  expect(mail.itemId).toBe("AAMk-1");
+  expect(mail.attachmentCount).toBe(1);
 });

@@ -1,7 +1,11 @@
-import { getToken, setToken, getAnthropicKey, setAnthropicKey } from "../lib/settings";
+import { getToken, setToken, getAnthropicKey, setAnthropicKey, getKuerzelListe, setKuerzelListe } from "../lib/settings";
+import {
+  isCmiProject, parseKuerzelListe, personenDerMail, notizErstellen, labelFuer, buildNotiz, outlookLink,
+  offeneKuerzel, kuerzelEinsetzen, namensWarnung, listeErgaenzen, NotizAntwort, Person,
+} from "../lib/cmiNotiz";
 import { summarizeMail } from "../lib/summarize";
-import { getAllTasks, getProjects, createTask, deleteComment, isAuthError, getTasksByFilter, TodoistTask } from "../lib/todoist";
-import { readAndPrepareCurrentMail, prepareMail, attachPreparedToTask, PreparedMail, MAX_BYTES } from "../lib/attachToTask";
+import { getAllTasks, getProjects, createTask, deleteComment, addTextComment, isAuthError, getTasksByFilter, TodoistTask } from "../lib/todoist";
+import { readAndPrepareCurrentMail, prepareMail, attachPreparedToTask, PreparedMail, MAX_BYTES, htmlToText, formatMailDate } from "../lib/attachToTask";
 import { MailData } from "../lib/emlBuilder";
 import { priorityColor, taskDeepLink, isMobileHost, todayIso, filterTasks, extractMailKeywords, suggestTasks, moveSelection, buildNewTaskOptions, DueChip } from "./taskLogic";
 
@@ -92,7 +96,6 @@ function renderSizeWarning(): void {
           // (tooLarge() ist jetzt false und wuerde den Hinweis verstecken).
           warn.textContent = "Anhänge werden weggelassen.";
           warn.hidden = false;
-          ($("new-task") as HTMLButtonElement).disabled = false;
         }
         rerender(); // Zeilen mit neuem tooLarge()-Zustand neu aufbauen
       };
@@ -102,7 +105,7 @@ function renderSizeWarning(): void {
   } else {
     warn.hidden = true;
   }
-  ($("new-task") as HTMLButtonElement).disabled = tooLarge();
+  // "Neuer Task" bleibt aktiv: im CMI-Projekt geht nur die Notiz, die Groesse spielt dort keine Rolle.
 }
 
 function tooLarge(): boolean {
@@ -114,7 +117,7 @@ function makeRow(task: TodoistTask): HTMLLIElement {
 
   const btn = document.createElement("button");
   btn.className = "task-row";
-  btn.disabled = tooLarge();
+  btn.disabled = tooLarge() && !isCmiTask(task);
 
   const dot = document.createElement("span");
   dot.className = "prio";
@@ -218,7 +221,156 @@ async function resolveCommentTitle(): Promise<{ title: string; note: string }> {
   }
 }
 
+function isCmiTask(task: TodoistTask): boolean {
+  return isCmiProject(projectNames[task.project_id]);
+}
+
+// ---- CMI-Notiz (ISDS-661): Vorschau statt .eml ----
+
+interface NotizBasis { personen: Person[]; antwort: NotizAntwort; hinweis: string; }
+let notizBasis: Promise<NotizBasis> | null = null;
+
+// KI-Aufruf einmal pro Mail; weitere CMI-Aufgaben derselben Mail nutzen das Ergebnis.
+function ladeNotizBasis(): Promise<NotizBasis> {
+  if (notizBasis) return notizBasis;
+  const mail = mailData!;
+  notizBasis = (async () => {
+    const personen = personenDerMail(mail, parseKuerzelListe(getKuerzelListe()));
+    const notfall: NotizAntwort = { extern: {}, inhalt: `Betreff «${mail.subject}».`, naechsterSchritt: "" };
+    const key = getAnthropicKey();
+    if (!key) return { personen, antwort: notfall, hinweis: "Ohne Anthropic-Key keine Zusammenfassung, bitte Text selbst ergänzen." };
+    try {
+      return { personen, antwort: await notizErstellen(key, mail, htmlToText(mail.htmlBody), personen), hinweis: "" };
+    } catch (e) {
+      console.error("CMI-Notiz: KI-Zusammenfassung fehlgeschlagen", e);
+      return { personen, antwort: notfall, hinweis: `Zusammenfassung fehlgeschlagen (${(e as Error).message}), bitte Text selbst ergänzen.` };
+    }
+  })();
+  return notizBasis;
+}
+
+function notizText(personen: Person[], antwort: NotizAntwort): string {
+  const mail = mailData!;
+  const l = (r: string) => personen.filter((p) => p.rolle === r).map((p) => labelFuer(p, antwort.extern));
+  return buildNotiz({
+    datum: formatMailDate(mail.date),
+    von: l("von")[0] ?? "unbekannt",
+    an: l("an"),
+    cc: l("cc"),
+    inhalt: antwort.inhalt,
+    naechsterSchritt: antwort.naechsterSchritt,
+    anhaenge: mail.attachmentCount ?? mail.attachments.length,
+    link: outlookLink(mail.itemId ?? ""),
+  });
+}
+
+function zeigeNotiz(an: boolean): void {
+  $("notiz-section").hidden = !an;
+  $("task-section").hidden = an;
+}
+
+// Prueft den Text: offene Kuerzel sperren das Anhaengen, Namen aus dem Mailkopf warnen nur.
+function pruefeNotiz(personen: Person[]): void {
+  const ta = $("notiz-text") as HTMLTextAreaElement;
+  const box = $("notiz-kuerzel");
+  box.innerHTML = "";
+  const offen = offeneKuerzel(ta.value);
+  for (const name of offen) {
+    const person = personen.find((p) => (p.name || p.adresse) === name);
+    const row = document.createElement("div");
+    row.className = "kz-row";
+    const label = document.createElement("span");
+    label.textContent = `Kürzel fehlt: ${name}`;
+    const input = document.createElement("input");
+    input.placeholder = "XYZ";
+    const ok = document.createElement("button");
+    ok.type = "button";
+    ok.textContent = "Übernehmen";
+    ok.onclick = async () => {
+      const k = input.value.trim();
+      if (!/^[A-Za-z0-9]{2,4}$/.test(k)) { setStatus("Kürzel: 2 bis 4 Zeichen.", "err"); return; }
+      ta.value = kuerzelEinsetzen(ta.value, name, k);
+      if (person) {
+        try {
+          await setKuerzelListe(listeErgaenzen(getKuerzelListe(), person.adresse, k));
+          person.kuerzel = k.toUpperCase();
+        } catch (e) {
+          setStatus(`Kürzel nicht gespeichert: ${(e as Error).message}`, "err", e);
+        }
+      }
+      pruefeNotiz(personen);
+    };
+    input.onkeydown = (e) => { if ((e as KeyboardEvent).key === "Enter") { e.preventDefault(); ok.click(); } };
+    row.append(label, input, ok);
+    box.appendChild(row);
+  }
+  const namen = namensWarnung(ta.value, personen);
+  const warn = $("notiz-warnung");
+  warn.textContent = namen.length ? `Im Text steht noch ein Name: ${namen.join(", ")}. Bitte durch Kürzel oder Initialen ersetzen.` : "";
+  warn.hidden = namen.length === 0;
+  ($("notiz-ok") as HTMLButtonElement).disabled = offen.length > 0 || !ta.value.trim();
+}
+
+// Oeffnet die Vorschau; liefert die Kommentar-id nach dem Anhaengen, null bei Abbruch.
+function notizVorschau(task: TodoistTask): Promise<string | null> {
+  return new Promise((resolve) => {
+    $("notiz-task").textContent = task.content;
+    const ta = $("notiz-text") as HTMLTextAreaElement;
+    const ok = $("notiz-ok") as HTMLButtonElement;
+    const abbruch = $("notiz-abbruch") as HTMLButtonElement;
+    ta.value = "Zusammenfassung wird erstellt...";
+    ta.disabled = true;
+    ok.disabled = true;
+    $("notiz-kuerzel").innerHTML = "";
+    $("notiz-warnung").hidden = true;
+    zeigeNotiz(true);
+    let personen: Person[] = [];
+    abbruch.onclick = () => { zeigeNotiz(false); resolve(null); };
+    ok.onclick = async () => {
+      const token = getToken();
+      if (!token) { zeigeNotiz(false); showTokenSection(); resolve(null); return; }
+      ok.disabled = true;
+      try {
+        const id = await addTextComment(token, task.id, ta.value.trim());
+        zeigeNotiz(false);
+        resolve(id);
+      } catch (e) {
+        ok.disabled = false;
+        setStatus(`Fehler: ${(e as Error).message}`, "err", e);
+      }
+    };
+    ta.oninput = () => pruefeNotiz(personen);
+    void ladeNotizBasis().then(({ personen: p, antwort, hinweis }) => {
+      personen = p;
+      ta.value = notizText(p, antwort);
+      ta.disabled = false;
+      setStatus(hinweis, "");
+      pruefeNotiz(personen);
+    });
+  });
+}
+
+async function attachCmi(task: TodoistTask, btn: HTMLButtonElement, state: HTMLElement, li: HTMLElement): Promise<void> {
+  if (busy || !mailData) return;
+  const token = getToken();
+  if (!token) { showTokenSection(); return; }
+  busy = true;
+  try {
+    const commentId = await notizVorschau(task);
+    if (commentId) {
+      btn.disabled = true;
+      state.className = "state ok";
+      state.textContent = "✓";
+      renderUndo(li, token, commentId, state, task.id);
+      setStatus("Notiz abgelegt.", "ok");
+    }
+  } finally {
+    busy = false;
+  }
+}
+
 async function attach(task: TodoistTask, btn: HTMLButtonElement, state: HTMLElement, li: HTMLElement): Promise<void> {
+  if (isCmiTask(task)) return attachCmi(task, btn, state, li);
   if (busy || tooLarge() || !prepared) return;
   const token = getToken();
   if (!token) { showTokenSection(); return; }
@@ -255,7 +407,7 @@ function renderUndo(li: HTMLElement, token: string, commentId: string, state: HT
       state.className = "state";
       state.textContent = "";
       undo.remove();
-      setStatus("Anhang entfernt.", "ok");
+      setStatus("Kommentar entfernt.", "ok");
     } catch (e) {
       undo.disabled = false;
       setStatus(`Rückgängig fehlgeschlagen: ${(e as Error).message}`, "err", e);
@@ -396,7 +548,7 @@ function wireNewTask(): void {
   btn.hidden = false;
 
   btn.onclick = async () => {
-    if (tooLarge() || !prepared) return;
+    if (!prepared) return;
     form.hidden = !form.hidden;
     if (!form.hidden) {
       ($("nt-title") as HTMLInputElement).value = prepared.subject || "";
@@ -422,7 +574,9 @@ function wireNewTask(): void {
 
   form.onsubmit = async (e) => {
     e.preventDefault();
-    if (busy || tooLarge() || !prepared) return;
+    if (busy || !prepared) return;
+    const ntCmi = isCmiProject(projectNames[($("nt-project") as HTMLSelectElement).value]);
+    if (tooLarge() && !ntCmi) { setStatus("Mail zu gross für Todoist. In einem CMI-Projekt geht nur die Notiz.", "err"); return; }
     const token = getToken();
     if (!token) { showTokenSection(); return; }
     busy = true;
@@ -439,9 +593,14 @@ function wireNewTask(): void {
         today: todayIso(new Date()),
       });
       const task = await createTask(token, opts);
-      await attachPreparedToTask(token, task.id, prepared);
-      setStatus(`Neuer Task "${task.content}" mit Mail erstellt.`, "ok");
       form.hidden = true;
+      if (ntCmi) {
+        const id = await notizVorschau(task);
+        setStatus(id ? `Neuer Task "${task.content}" mit Notiz erstellt.` : `Neuer Task "${task.content}" erstellt, ohne Notiz.`, "ok");
+      } else {
+        await attachPreparedToTask(token, task.id, prepared);
+        setStatus(`Neuer Task "${task.content}" mit Mail erstellt.`, "ok");
+      }
       await loadTasks(token);
     } catch (e2) {
       setStatus(`Fehler beim Erstellen: ${(e2 as Error).message}`, "err", e2); // Formular bleibt offen, Eingaben bleiben
@@ -462,6 +621,7 @@ async function start(): Promise<void> {
     const { mail, prepared: p } = await readAndPrepareCurrentMail();
     mailData = mail;
     prepared = p;
+    notizBasis = null;
     renderContextBar();
     renderSkippedHint();
     renderSizeWarning();
@@ -478,6 +638,7 @@ async function start(): Promise<void> {
 function showSettings(): void {
   ($("token-input") as HTMLInputElement).value = getToken() ?? "";
   ($("anthropic-input") as HTMLInputElement).value = getAnthropicKey() ?? "";
+  ($("kuerzel-input") as HTMLTextAreaElement).value = getKuerzelListe();
   showTokenSection();
 }
 
@@ -490,6 +651,8 @@ Office.onReady(() => {
     const aiVal = ($("anthropic-input") as HTMLInputElement).value.trim();
     await setToken(val);
     await setAnthropicKey(aiVal); // leerer String schaltet die KI-Zusammenfassung aus
+    await setKuerzelListe(($("kuerzel-input") as HTMLTextAreaElement).value.trim());
+    notizBasis = null;
     void start();
   };
   ($("open-settings") as HTMLButtonElement).onclick = showSettings;

@@ -1,4 +1,4 @@
-import { uploadFile, addComment, TodoistError, deleteComment, getProjects, createTask, getAllTasks, isAuthError, getTasksByFilter } from "../src/lib/todoist";
+import { uploadFile, addComment, addTextComment, TodoistError, deleteComment, getProjects, createTask, getAllTasks, isAuthError, getTasksByFilter } from "../src/lib/todoist";
 
 function mockFetch(status: number, json: unknown) {
   (global as any).fetch = jest.fn().mockResolvedValue({
@@ -44,6 +44,17 @@ describe("addComment gibt id zurueck", () => {
     expect(id).toBe("c99");
     const [, opts] = (global as any).fetch.mock.calls[0];
     expect(JSON.parse(opts.body).content).toBe("Betreff (01.01.2026)");
+  });
+});
+
+describe("addTextComment", () => {
+  test("Kommentar nur mit Text, ohne attachment, gibt id zurück", async () => {
+    mockFetch(200, { id: "c7" });
+    const id = await addTextComment("tok", "t1", "Mail 12.11.2026, MWE: x");
+    expect(id).toBe("c7");
+    const [url, opts] = (global as any).fetch.mock.calls[0];
+    expect(url).toContain("/comments");
+    expect(JSON.parse(opts.body)).toEqual({ task_id: "t1", content: "Mail 12.11.2026, MWE: x" });
   });
 });
 

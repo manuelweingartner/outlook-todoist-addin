@@ -102,6 +102,17 @@ export async function addComment(token: string, taskId: string, file: UploadedFi
   return (data && data.id) as string;
 }
 
+// Reiner Text-Kommentar ohne Anhang (CMI-Notiz, ISDS-661).
+export async function addTextComment(token: string, taskId: string, content: string): Promise<string> {
+  const res = await fetch(`${API}/comments`, {
+    method: "POST",
+    headers: { ...auth(token), "Content-Type": "application/json" },
+    body: JSON.stringify({ task_id: taskId, content }),
+  });
+  const data = await (await ensureOk(res)).json();
+  return (data && data.id) as string;
+}
+
 export async function deleteComment(token: string, commentId: string): Promise<void> {
   const res = await fetch(`${API}/comments/${commentId}`, { method: "DELETE", headers: auth(token) });
   await ensureOk(res);
