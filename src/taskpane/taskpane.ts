@@ -1,6 +1,6 @@
 import { getToken, setToken, getAnthropicKey, setAnthropicKey, getKuerzelListe, setKuerzelListe } from "../lib/settings";
 import {
-  brauchtNotiz, ProjektInfo, parseKuerzelListe, personenDerMail, notizErstellen, labelFuer, buildNotiz, outlookLink,
+  brauchtNotiz, ohnePrivat, ProjektInfo, parseKuerzelListe, personenDerMail, notizErstellen, labelFuer, buildNotiz, outlookLink,
   offeneKuerzel, kuerzelEinsetzen, namensWarnung, listeErgaenzen, NotizAntwort, Person,
 } from "../lib/cmiNotiz";
 import { summarizeMail } from "../lib/summarize";
@@ -9,11 +9,11 @@ import { readAndPrepareCurrentMail, prepareMail, attachPreparedToTask, PreparedM
 import { MailData } from "../lib/emlBuilder";
 import { priorityColor, taskDeepLink, isMobileHost, todayIso, filterTasks, extractMailKeywords, suggestTasks, moveSelection, buildNewTaskOptions, DueChip } from "./taskLogic";
 
-// Standardansicht (leeres Suchfeld) zeigt diesen Todoist-Filter statt der
-// generischen Heute/Ueberfaellig-Logik. Query direkt (Manuels Filter "Heute fällig
-// CMI"), server-seitig via /tasks/filter ausgewertet. FILTER_LABEL = Sektions-Titel.
-const FILTER_LABEL = "Heute fällig CMI";
-const FILTER_QUERY = "(today | overdue) & #*CMI*";
+// Standardansicht (leeres Suchfeld): alles Faellige, server-seitig via /tasks/filter.
+// Seit 30.11.2026 generisch fuer alle Nutzer:innen: nicht mehr nur Projekte mit «CMI» im
+// Namen, sondern alles ausser Projekten unter «Privat» (client-seitig via ohnePrivat).
+const FILTER_LABEL = "Heute fällig";
+const FILTER_QUERY = "today | overdue";
 
 let busy = false;
 let searchWired = false;
@@ -192,7 +192,7 @@ function renderDefaultView(): void {
   const suggestions = suggestTasks(allTasks, kw);
   const suggestedIds = new Set(suggestions.map((t) => t.id));
   // Filter-Tasks als Hauptliste; bereits als Vorschlag gezeigte nicht doppeln.
-  const filterList = cmiFilterTasks.filter((t) => !suggestedIds.has(t.id));
+  const filterList = ohnePrivat(cmiFilterTasks, projekte).filter((t) => !suggestedIds.has(t.id));
   renderSections(
     [["Vorschläge", suggestions], [FILTER_LABEL, filterList]],
     `Keine Tasks im Filter "${FILTER_LABEL}".`,

@@ -76,8 +76,9 @@ anklicken > .eml hängt als Kommentar-Anhang am Task.
   Gross/Klein). Unbekanntes Projekt, Elternschleife oder Projekt-Ladefehler: Notiz. Bei Manuel
   liegen alle privaten Projekte unter «🌞 Privat», also unverändert; nur die Inbox bekommt jetzt
   die Notiz. Manifest unverändert, Self-Deploy genügt, Kolleg:innen bekommen es automatisch.
-  Offen: Standardansicht «Heute fällig CMI» (`#*CMI*`) ist bei anders benannten Projekten leer.
-  133 Tests.
+  Standardansicht ebenfalls generisch: `FILTER_QUERY = "today | overdue"`, Label «Heute fällig»,
+  Aufgaben unter «Privat» blendet `ohnePrivat` client-seitig aus (vorher `#*CMI*`, bei anders
+  benannten Projekten leer). 134 Tests.
 - 2026-11-13: **CMI-Projekte bekommen eine Notiz statt der .eml (ISDS-661).** Klick auf eine
   Aufgabe, deren Projektname «CMI» enthält, öffnet eine Vorschau (`#notiz-section`) statt sofort
   anzuhängen: KI (Haiku, gleicher Anthropic-Key) schreibt Inhalt und nächsten Schritt, der Code baut

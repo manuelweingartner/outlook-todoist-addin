@@ -34,6 +34,11 @@ export function brauchtNotiz(projectId: string | undefined, projekte: Record<str
   return true;
 }
 
+// Standardansicht «Heute fällig»: Aufgaben aus Projekten unter «Privat» ausblenden.
+export function ohnePrivat<T extends { project_id: string }>(tasks: T[], projekte: Record<string, ProjektInfo>): T[] {
+  return tasks.filter((t) => brauchtNotiz(t.project_id, projekte));
+}
+
 function lokalTeil(adresse: string): string {
   return adresse.trim().toLowerCase().replace(/@.*$/, "");
 }

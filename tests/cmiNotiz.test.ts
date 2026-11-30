@@ -1,5 +1,5 @@
 import {
-  brauchtNotiz, parseKuerzelListe, adresseVon, nameVon, isCmiAdresse, initialen, personenDerMail,
+  brauchtNotiz, ohnePrivat, parseKuerzelListe, adresseVon, nameVon, isCmiAdresse, initialen, personenDerMail,
   buildNotizPrompt, parseNotizAntwort, labelFuer, buildNotiz, outlookLink, offeneKuerzel,
   namensWarnung, kuerzelEinsetzen, listeErgaenzen,
 } from "../src/lib/cmiNotiz";
@@ -46,6 +46,10 @@ describe("brauchtNotiz (alles Notiz, ausser unter «Privat»)", () => {
     expect(brauchtNotiz("cmi", projekte)).toBe(true);
     expect(brauchtNotiz("kunden", projekte)).toBe(true);
     expect(brauchtNotiz("inbox", projekte)).toBe(true);
+  });
+  test("ohnePrivat blendet Aufgaben unter «Privat» aus, den Rest nicht", () => {
+    const tasks = [{ id: "1", project_id: "auto" }, { id: "2", project_id: "kunden" }, { id: "3", project_id: "inbox" }];
+    expect(ohnePrivat(tasks, projekte).map((t) => t.id)).toEqual(["2", "3"]);
   });
   test("unbekanntes Projekt oder Elternschleife: sicher die Notiz", () => {
     expect(brauchtNotiz("gibtsnicht", projekte)).toBe(true);
