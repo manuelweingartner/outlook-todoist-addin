@@ -1,5 +1,5 @@
 import {
-  isCmiProject, parseKuerzelListe, adresseVon, nameVon, isCmiAdresse, initialen, personenDerMail,
+  brauchtNotiz, parseKuerzelListe, adresseVon, nameVon, isCmiAdresse, initialen, personenDerMail,
   buildNotizPrompt, parseNotizAntwort, labelFuer, buildNotiz, outlookLink, offeneKuerzel,
   namensWarnung, kuerzelEinsetzen, listeErgaenzen,
 } from "../src/lib/cmiNotiz";
@@ -25,12 +25,32 @@ const mail: MailData = {
   attachmentCount: 2,
 };
 
-describe("isCmiProject", () => {
-  test("erkennt die CMI-Projekte am Namen", () => {
-    expect(isCmiProject("🚀 CMI - Neue Märkte")).toBe(true);
-    expect(isCmiProject("👨🏽‍💻 CMI - Admin & Laufbahn")).toBe(true);
-    expect(isCmiProject("Zuhause")).toBe(false);
-    expect(isCmiProject(undefined)).toBe(false);
+describe("brauchtNotiz (alles Notiz, ausser unter «Privat»)", () => {
+  const projekte = {
+    root: { name: "🌞 Privat", parent_id: null },
+    zuhause: { name: "🏡 Zuhause", parent_id: "root" },
+    auto: { name: "Auto", parent_id: "zuhause" },
+    privat2: { name: "Privates", parent_id: null },
+    cmi: { name: "🚀 CMI - Neue Märkte", parent_id: null },
+    kunden: { name: "Kunden", parent_id: null },
+    inbox: { name: "Inbox" },
+    schleife: { name: "A", parent_id: "schleife2" },
+    schleife2: { name: "B", parent_id: "schleife" },
+  };
+  test("Projekte unter «Privat» (auch tief verschachtelt) bekommen die .eml", () => {
+    expect(brauchtNotiz("root", projekte)).toBe(false);
+    expect(brauchtNotiz("auto", projekte)).toBe(false);
+    expect(brauchtNotiz("privat2", projekte)).toBe(false);
+  });
+  test("alle anderen Projekte bekommen die Notiz, auch ohne «CMI» im Namen", () => {
+    expect(brauchtNotiz("cmi", projekte)).toBe(true);
+    expect(brauchtNotiz("kunden", projekte)).toBe(true);
+    expect(brauchtNotiz("inbox", projekte)).toBe(true);
+  });
+  test("unbekanntes Projekt oder Elternschleife: sicher die Notiz", () => {
+    expect(brauchtNotiz("gibtsnicht", projekte)).toBe(true);
+    expect(brauchtNotiz(undefined, projekte)).toBe(true);
+    expect(brauchtNotiz("schleife", projekte)).toBe(true);
   });
 });
 

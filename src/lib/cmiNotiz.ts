@@ -17,8 +17,21 @@ export interface NotizTeile {
 
 const NOTIZ_MAX_TOKENS = 600;
 
-export function isCmiProject(name: string | undefined): boolean {
-  return !!name && /\bCMI\b/.test(name);
+export interface ProjektInfo { name: string; parent_id?: string | null; }
+
+// Seit 30.11.2026: Die Notiz ist der Standard fuer ALLE Projekte. Eine .eml gibt es nur,
+// wenn das Projekt selbst oder ein Elternprojekt «Privat» im Namen traegt. Vorher galt
+// «Projektname enthaelt CMI», das griff bei Kolleg:innen mit anders benannten Projekten
+// nicht, und die ganze Mail landete in Todoist. Unbekannt oder Fehler: Notiz (sicher).
+export function brauchtNotiz(projectId: string | undefined, projekte: Record<string, ProjektInfo>): boolean {
+  const gesehen = new Set<string>();
+  let id = projectId;
+  while (id && projekte[id] && !gesehen.has(id)) {
+    if (/(^|[^\p{L}\p{N}_])privat/iu.test(projekte[id].name)) return false;
+    gesehen.add(id);
+    id = projekte[id].parent_id ?? undefined;
+  }
+  return true;
 }
 
 function lokalTeil(adresse: string): string {

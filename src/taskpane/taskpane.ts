@@ -1,6 +1,6 @@
 import { getToken, setToken, getAnthropicKey, setAnthropicKey, getKuerzelListe, setKuerzelListe } from "../lib/settings";
 import {
-  isCmiProject, parseKuerzelListe, personenDerMail, notizErstellen, labelFuer, buildNotiz, outlookLink,
+  brauchtNotiz, ProjektInfo, parseKuerzelListe, personenDerMail, notizErstellen, labelFuer, buildNotiz, outlookLink,
   offeneKuerzel, kuerzelEinsetzen, namensWarnung, listeErgaenzen, NotizAntwort, Person,
 } from "../lib/cmiNotiz";
 import { summarizeMail } from "../lib/summarize";
@@ -20,6 +20,7 @@ let searchWired = false;
 let prepared: PreparedMail | null = null;
 let mailData: MailData | null = null;
 let projectNames: Record<string, string> = {};
+let projekte: Record<string, ProjektInfo> = {}; // Name + Elternprojekt, fuer brauchtNotiz
 let allTasks: TodoistTask[] = [];      // alle offenen Tasks: Basis fuer Suche + Vorschlaege
 let cmiFilterTasks: TodoistTask[] = []; // Tasks des Filters FILTER_NAME: Standardansicht-Liste
 let filterIssue = "";                    // sichtbarer Grund, falls der Filter nicht geladen werden konnte
@@ -222,7 +223,7 @@ async function resolveCommentTitle(): Promise<{ title: string; note: string }> {
 }
 
 function isCmiTask(task: TodoistTask): boolean {
-  return isCmiProject(projectNames[task.project_id]);
+  return brauchtNotiz(task.project_id, projekte);
 }
 
 // ---- CMI-Notiz (ISDS-661): Vorschau statt .eml ----
@@ -471,6 +472,7 @@ async function loadProjects(token: string): Promise<void> {
   try {
     const ps = await getProjects(token);
     projectNames = Object.fromEntries(ps.map((p) => [p.id, p.name]));
+    projekte = Object.fromEntries(ps.map((p) => [p.id, { name: p.name, parent_id: p.parent_id ?? null }]));
   } catch (e) {
     console.error("Projekte konnten nicht geladen werden", e); // nicht fatal: Tasks ohne Projektlabel
   }
@@ -575,8 +577,8 @@ function wireNewTask(): void {
   form.onsubmit = async (e) => {
     e.preventDefault();
     if (busy || !prepared) return;
-    const ntCmi = isCmiProject(projectNames[($("nt-project") as HTMLSelectElement).value]);
-    if (tooLarge() && !ntCmi) { setStatus("Mail zu gross für Todoist. In einem CMI-Projekt geht nur die Notiz.", "err"); return; }
+    const ntCmi = brauchtNotiz(($("nt-project") as HTMLSelectElement).value || undefined, projekte);
+    if (tooLarge() && !ntCmi) { setStatus("Mail zu gross für Todoist. Ausserhalb von «Privat» geht nur die Notiz.", "err"); return; }
     const token = getToken();
     if (!token) { showTokenSection(); return; }
     busy = true;

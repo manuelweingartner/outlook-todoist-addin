@@ -10,7 +10,7 @@ export interface TodoistTask {
   priority?: number;                                  // 1 bis 4, 4 = hoechste (P1)
   due?: { date: string; datetime?: string } | null;
 }
-export interface TodoistProject { id: string; name: string; }
+export interface TodoistProject { id: string; name: string; parent_id?: string | null; }
 export interface UploadedFile { file_url: string; file_name: string; file_type: string; }
 
 export interface NewTaskOptions {

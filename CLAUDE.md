@@ -68,6 +68,16 @@ anklicken > .eml hängt als Kommentar-Anhang am Task.
 
 ## Status / Gotchas
 
+- 2026-11-30: **Notiz ist jetzt Standard für ALLE Projekte, .eml nur unter «Privat».** Anlass: Add-in
+  an zwei Kolleg:innen (MZO, Bettina) ausgerollt; MZO bekam .eml statt Notiz, weil seine
+  Projektnamen kein «CMI» enthalten (alte Regel `isCmiProject`, Name enthält «CMI» als Wort).
+  Neu `brauchtNotiz(projectId, projekte)` in `cmiNotiz.ts`: .eml nur, wenn das Projekt oder ein
+  Elternprojekt (über `parent_id` aus `/projects`) «Privat» im Namen trägt (Wortanfang, ohne
+  Gross/Klein). Unbekanntes Projekt, Elternschleife oder Projekt-Ladefehler: Notiz. Bei Manuel
+  liegen alle privaten Projekte unter «🌞 Privat», also unverändert; nur die Inbox bekommt jetzt
+  die Notiz. Manifest unverändert, Self-Deploy genügt, Kolleg:innen bekommen es automatisch.
+  Offen: Standardansicht «Heute fällig CMI» (`#*CMI*`) ist bei anders benannten Projekten leer.
+  133 Tests.
 - 2026-11-13: **CMI-Projekte bekommen eine Notiz statt der .eml (ISDS-661).** Klick auf eine
   Aufgabe, deren Projektname «CMI» enthält, öffnet eine Vorschau (`#notiz-section`) statt sofort
   anzuhängen: KI (Haiku, gleicher Anthropic-Key) schreibt Inhalt und nächsten Schritt, der Code baut
